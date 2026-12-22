@@ -2,6 +2,9 @@
 set -eu
 IP="${1:-203.190.43.51}"
 mkdir -p data/pub
+# Bersihkan sisa bind-mount yang sempat jadi direktori (akibat docker compose up tanpa setup.sh)
+[ -d data/server.pem ] && rm -rf data/server.pem
+[ -d data/server.key ] && rm -rf data/server.key
 [ -f data/server.pem ] || openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
   -subj "/CN=$IP" -addext "subjectAltName=IP:$IP" -keyout data/server.key -out data/server.pem
 [ -f .env ] || (umask 077; printf 'PUBLIC_IP=%s\nDB_PASSWORD=%s\nADMIN_PASSWORD=%s\n' \
