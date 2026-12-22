@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Tunnel</title>
+<style>
+:root{color-scheme:light dark;--line:#8886;--accent:#0b6e75}
+body{font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;max-width:860px;margin:auto;padding:16px}
+form{display:flex;flex-wrap:wrap;gap:8px}
+input,select,button{font:inherit;padding:6px 10px}
+button{cursor:pointer}
+article{border-left:4px solid var(--line);padding:4px 12px;margin:20px 0}
+article.on{border-color:var(--accent)}
+code{font-size:17px}
+pre{overflow-x:auto;border:1px solid var(--line);padding:8px}
+#msg{min-height:1.5em}
+</style></head><body>
+<h1>Panel Tunnel</h1>
+<p><a href="/cert">Unduh server.pem</a></p>
+<form id="f">
+<input name="name" placeholder="nama (huruf kecil)" required pattern="[a-z0-9_\-]{3,32}">
+<select name="protocol"><option value="sstp">SSTP (v6/v7)</option><option value="wireguard">WireGuard (v7)</option></select>
+<input name="public_key" placeholder="public key (WireGuard)" size="30">
+<label>Port router <input name="target_port" type="number" value="8291" min="1" max="65535"></label>
+<label>Hari <input name="days" type="number" value="30" min="1" max="3650"></label>
+<button>Buat tunnel</button>
+</form>
+<p>Untuk WireGuard, jalankan dulu di MikroTik: <code>/interface wireguard add name=tunnel-remote</code></p>
+<p id="msg" role="status"></p>
+<main id="list"></main>
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
+const open = new Set();
+
+async function api(path, method = "GET", body) {
+  const r = await fetch(path, {method, body: body && JSON.stringify(body),
+    headers: {"Content-Type": "application/json", "X-Requested-With": "panel"}});
+  const data = await r.json().catch(() => null);
+  if (!r.ok) {
+    const d = data?.detail;
+    throw new Error(Array.isArray(d) ? d.map(e => e.msg).join(", ") : d || r.statusText);
+  }
+  return data;
+}
+
+async function run(job) {
+  try { await job(); $("#msg").textContent = ""; await load(); }
+  catch (e) { $("#msg").textContent = e.message; }
+}
+
+async function load() {
+  const rows = await api("/api/tunnels");
+  $("#list").replaceChildren(...rows.map(t => {
+    const a = el("article", "");
+    a.className = t.online ? "on" : "";
+    const state = !t.enabled ? "nonaktif" : t.expired ? "kedaluwarsa" : t.online ? "online" : "offline";
+    a.append(el("h3", `${t.name} (${t.protocol}), ${state}`), el("code", t.remote),
+      el("p", `Port router ${t.target_port}. Berlaku sampai ${new Date(t.expires_at).toLocaleDateString("id-ID")}.`));
+    const d = el("details", "");
+    d.open = open.has(t.id);
+    d.ontoggle = () => d.open ? open.add(t.id) : open.delete(t.id);
+    d.append(el("summary", "Script MikroTik"), el("pre", t.script));
+    const btn = (label, fn) => { const b = el("button", label); b.onclick = () => run(fn); return b; };
+    a.append(d,
+      btn(t.enabled ? "Nonaktifkan" : "Aktifkan", () => api(`/api/tunnels/${t.id}/toggle`, "POST")),
+      btn("Tambah 30 hari", () => api(`/api/tunnels/${t.id}/extend`, "POST")),
+      btn("Hapus", async () => { if (confirm(`Hapus ${t.name}?`)) await api(`/api/tunnels/${t.id}`, "DELETE"); }));
+    return a;
+  }));
+  if (!rows.length) $("#list").append(el("p", "Belum ada tunnel. Buat lewat formulir di atas."));
+}
+
+$("#f").onsubmit = e => {
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(e.target));
+  v.public_key = v.public_key.trim() || null;
+  run(async () => { await api("/api/tunnels", "POST", v); e.target.reset(); });
+};
+run(async () => {});
+setInterval(() => load().catch(err => $("#msg").textContent = err.message), 10000);
+</script></body></html>

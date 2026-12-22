@@ -1,0 +1,54 @@
+services:
+  db:
+    container_name: tunnel-db
+    image: postgres:16
+    restart: unless-stopped
+    networks:
+      - cloudflared
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+  panel:
+    container_name: tunnel-panel
+    build: ./panel
+    restart: unless-stopped
+    networks:
+      - cloudflared
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db/postgres
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      PUBLIC_IP: ${PUBLIC_IP}
+    volumes:
+      - ./data/server.pem:/certs/server.pem:ro
+      - ./data/server.key:/certs/server.key:ro
+      - ./data/pub:/pub:ro
+  vpn:
+    container_name: tunnel-vpn
+    build: ./vpn
+    restart: unless-stopped
+    networks:
+      - cloudflared
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db/postgres
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/ppp:/dev/ppp"]
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    ports: ["8443:8443", "13231:13231/udp", "20001-20100:20001-20100"]
+    volumes: ["./data:/data"]
+networks:
+  cloudflared:
+    external: true
+
+volumes:
+  pgdata:

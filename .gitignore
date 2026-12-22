@@ -1,0 +1,13 @@
+# Rahasia & data runtime (jangan di-commit)
+.env
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
