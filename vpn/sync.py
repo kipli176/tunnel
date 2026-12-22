@@ -28,8 +28,10 @@ def run(*cmd: str, stdin: str | None = None, check: bool = True) -> str:
 
 
 def private(path: str, text: str) -> None:
-    Path(path).touch(mode=0o600)
-    Path(path).write_text(text)
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.touch(mode=0o600)
+    p.write_text(text)
 
 
 def apply(tunnels: list[Tunnel]) -> None:
@@ -73,6 +75,7 @@ def setup_wg() -> None:
     key = Path("/data/wg.key")
     if not key.exists():
         private(str(key), run("wg", "genkey"))
+    Path("/data/pub").mkdir(parents=True, exist_ok=True)
     Path("/data/pub/wg.pub").write_text(run("wg", "pubkey", stdin=key.read_text()))
     run("ip", "link", "add", "wg0", "type", "wireguard", check=False)
     run("ip", "address", "replace", "10.67.0.1/24", "dev", "wg0")
