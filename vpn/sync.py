@@ -18,7 +18,8 @@ class Tunnel(NamedTuple):
 
     @property
     def ip(self) -> str:
-        return f"10.{66 if self.protocol == 'sstp' else 67}.0.{self.slot + 1}"
+        octet = 67 if self.protocol == "wireguard" else 66
+        return f"10.{octet}.0.{self.slot + 1}"
 
 
 def run(*cmd: str, stdin: str | None = None, check: bool = True) -> str:
@@ -33,7 +34,7 @@ def private(path: str, text: str) -> None:
 
 def apply(tunnels: list[Tunnel]) -> None:
     private("/etc/ppp/chap-secrets", "".join(
-        f"{t.name} * {t.password} {t.ip}\n" for t in tunnels if t.protocol == "sstp"))
+        f"{t.name} * {t.password} {t.ip}\n" for t in tunnels if t.protocol in ("sstp", "l2tp")))
     conf = f"[Interface]\nListenPort = 13231\nPrivateKey = {Path('/data/wg.key').read_text().strip()}\n"
     conf += "".join(f"[Peer]\nPublicKey = {t.public_key}\nAllowedIPs = {t.ip}/32\n"
                     for t in tunnels if t.protocol == "wireguard")
@@ -86,7 +87,7 @@ def online_names(tunnels: list[Tunnel]) -> list[str]:
         if time.time() - int(stamp) < 180
     }
     return [t.name for t in tunnels
-            if (t.protocol == "sstp" and t.name in ppp) or t.public_key in recent]
+            if (t.protocol in ("sstp", "l2tp") and t.name in ppp) or t.public_key in recent]
 
 
 def main() -> None:
@@ -107,7 +108,7 @@ def main() -> None:
                         apply(list(wanted))
                         run("accel-cmd", "reload")
                         for old in current - wanted:
-                            if old.protocol == "sstp":
+                            if old.protocol in ("sstp", "l2tp"):
                                 run("accel-cmd", "terminate", "username", old.name, check=False)
                             run("conntrack", "-D", "--reply-src", old.ip, check=False)
                         current = wanted

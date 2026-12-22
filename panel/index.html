@@ -17,7 +17,7 @@ pre{overflow-x:auto;border:1px solid var(--line);padding:8px}
 <p><a href="/cert">Unduh server.pem</a></p>
 <form id="f">
 <input name="name" placeholder="nama (huruf kecil)" required pattern="[a-z0-9_\-]{3,32}">
-<select name="protocol"><option value="sstp">SSTP (v6/v7)</option><option value="wireguard">WireGuard (v7)</option></select>
+<select name="protocol"><option value="sstp">SSTP (v6/v7)</option><option value="l2tp">L2TP (v6/v7)</option><option value="wireguard">WireGuard (v7)</option></select>
 <input name="public_key" placeholder="public key (WireGuard)" size="30">
 <label>Port router <input name="target_port" type="number" value="8291" min="1" max="65535"></label>
 <label>Hari <input name="days" type="number" value="30" min="1" max="3650"></label>

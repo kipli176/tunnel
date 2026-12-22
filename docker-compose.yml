@@ -45,7 +45,7 @@ services:
     devices: ["/dev/ppp:/dev/ppp"]
     sysctls:
       net.ipv4.ip_forward: "1"
-    ports: ["8443:8443", "13231:13231/udp", "20001-20100:20001-20100"]
+    ports: ["8443:8443", "1701:1701/udp", "13231:13231/udp", "20001-20100:20001-20100"]
     volumes: ["./data:/data"]
 networks:
   cloudflared:

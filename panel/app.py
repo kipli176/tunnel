@@ -37,7 +37,7 @@ app = FastAPI(lifespan=lifespan, dependencies=[Depends(auth)], docs_url=None,
 
 class TunnelIn(BaseModel):
     name: str = Field(pattern=r"^[a-z0-9_-]{3,32}$")
-    protocol: Literal["sstp", "wireguard"]
+    protocol: Literal["sstp", "wireguard", "l2tp"]
     public_key: str | None = Field(None, pattern=r"^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$")
     target_port: int = Field(8291, ge=1, le=65535)
     days: int = Field(30, ge=1, le=3650)
@@ -62,6 +62,12 @@ def script_for(t: asyncpg.Record) -> str:
             "# v6 (pakai ini sebagai ganti baris v7)",
             f"/interface sstp-client add name=tunnel-remote connect-to={PUBLIC_IP}:8443 "
             f"user={t['name']} password={t['password']} verify-server-certificate=yes disabled=no",
+            accept,
+        ])
+    if t["protocol"] == "l2tp":
+        return "\n".join([
+            f"/interface l2tp-client add name=tunnel-remote connect-to={PUBLIC_IP}:1701 "
+            f"user={t['name']} password={t['password']} use-ipsec=no disabled=no",
             accept,
         ])
     key_file = Path("/pub/wg.pub")
@@ -98,7 +104,7 @@ async def list_tunnels() -> list[dict[str, Any]]:
 
 @app.post("/api/tunnels", status_code=201)
 async def create_tunnel(t: TunnelIn) -> dict[str, int]:
-    password = secrets.token_hex(12) if t.protocol == "sstp" else None
+    password = secrets.token_hex(12) if t.protocol in ("sstp", "l2tp") else None
     key = t.public_key if t.protocol == "wireguard" else None
     try:
         row = await app.state.db.fetchrow(
