@@ -26,6 +26,7 @@ services:
       DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db/postgres
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       PUBLIC_IP: ${PUBLIC_IP}
+    ports: ["8000:8000"]
     volumes:
       - ./data/server.pem:/certs/server.pem:ro
       - ./data/server.key:/certs/server.key:ro
